@@ -823,6 +823,22 @@ class UInterface extends Smarty {
 		$pwaEnabled = $pwaEnabled && $library->AspenPWASettingId != -1;
 		$this->assign('AspenPWAEnabled', $pwaEnabled);
 		$this->assign('AspenPWANotificationsEnabled', $pwaEnabled && !empty($library->firebaseSettingId) && $library->firebaseSettingId != -1);
+		//if pwa is enabled detect if the current request is from a pwa
+		//session
+		$isPWA = $isPWA || (isset($_SESSION['is_pwa']) && $_SESSION['is_pwa']);
+		//explicit
+		$isPWA = isset($_GET['source']) && $_GET['source'] === 'pwa';
+		//cookie
+		$isPWA = $isPWA || (isset($_COOKIE['is_pwa']) && $_COOKIE['is_pwa']);
+		//header
+		$isPWA = $isPWA || (isset($_SERVER['HTTP_X_REQUESTED_WITH_PWA']) && $_SERVER['HTTP_X_REQUESTED_WITH_PWA']);
+		//allow all layouts to have behavior determined by whether or not this is a PWA request.
+		$this->assign('AspenPWARequest', $isPWA);
+		//saving to our current session the PWA request status
+		if($isPWA)
+		{
+			$_SESSION['is_pwa'] = true;
+		}
 
 		$this->assign('showLibraryHoursAndLocationsLink', $library->getLayoutSettings()->showLibraryHoursAndLocationsLink);
 		//Check to see if we should just call it library location

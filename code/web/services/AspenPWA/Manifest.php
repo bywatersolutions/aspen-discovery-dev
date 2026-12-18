@@ -33,6 +33,15 @@ class AspenPWA_Manifest extends Action {
 		}
 
 		http_response_code(200);
+
+		$startURL = $settings->startURL;
+		$query = parse_url($startURL, PHP_URL_QUERY);
+		if($query)
+		{
+			$startURL += "&source=pwa";
+		} else {
+			$startURL += "?source=pwa";
+		}
 		return [
 
 			'id' => $settings->manifestID,

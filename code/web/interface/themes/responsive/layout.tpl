@@ -55,6 +55,10 @@
 		{if $AspenPWAEnabled}
 			{* manifest.json produced from code/web/services/AspenPWA/manifest.php *}
 			<link rel="manifest" href="/manifest.json"/>
+			{if $AspenPWARequest}
+				{* Register the service worker for the whole site so the library card can be displayed when the server is unreachable *}
+				<script src="/interface/themes/responsive/js/aspen/registerServiceWorker.js?v={$aspenVersion|urlencode}.{$cssJsCacheCounter}" data-offline-page-key="{if !empty($loggedIn) && !empty($activeUserId)}{$activeUserId}{else}none{/if}"></script>
+			{/if}
 		{/if}
 		{if !empty($themeCss)}{$themeCss}{if !empty($userFontSizeOverride)}<style>:root{ldelim}--aspen-base-font-size: {$userFontSizeOverride};{rdelim}</style>{/if}{/if}
 		{if $isRTL && !empty($themeRTLCss)}{$themeRTLCss}{if !empty($userFontSizeOverride)}<style>:root{ldelim}--aspen-base-font-size: {$userFontSizeOverride};{rdelim}</style>{/if}{/if}

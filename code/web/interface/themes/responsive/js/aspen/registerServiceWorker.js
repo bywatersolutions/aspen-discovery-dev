@@ -22,7 +22,7 @@
 		}
 		if (refreshNeeded && registration.active) {
 			console.log("refresh was needed");
-			registration.active.postMessage({type: 'cacheOfflinePage'});
+			registration.active.postMessage({type: 'cacheOfflinePages'});
 			try {
 				localStorage.setItem('aspenOfflinePage', JSON.stringify({key: offlinePageKey, time: Date.now()}));
 			} catch (e) {

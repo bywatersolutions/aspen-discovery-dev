@@ -6,8 +6,32 @@ importScripts('https://www.gstatic.com/firebasejs/12.1.0/firebase-messaging-comp
 const CACHE_NAME = 'aspen-mobile';
 
 const PRECACHE_ASSETS = [
-
 ];
+
+const OFFLINE_PAGES = [
+	"/MyAccount/LibraryCard"
+]
+const OFFLINE_ASSETS = [
+	'/js/jsBarcode/JsBarcode.all.min.js'
+]
+
+async function cacheOfflinePages() {
+	const cache = await caches.open(CACHE_NAME);
+	let cached_pages = false;
+	for (const OFFLINE_PAGE of OFFLINE_PAGES)
+	{
+		const response = await fetch(OFFLINE_PAGE, {credentials: 'same-origin', cache: 'no-store'});
+		if (response.ok) {
+			await cache.put(OFFLINE_PAGE, response);
+			cached_pages = true;
+		}
+	}
+
+	if(cached_pages)
+	{
+		await cache.addAll(OFFLINE_ASSETS);
+	}
+}
 
 self.addEventListener('install', event => {
 	event.waitUntil((async () => {
@@ -52,6 +76,12 @@ self.addEventListener('push', (event) => {
 	);
 });
 
+self.addEventListener('message', event => {
+	if (event.data?.type === 'cacheOfflinePages') {
+		event.waitUntil(cacheOfflinePages().catch(e => console.log('Unable to cache offline pages', e)));
+	}
+});
+
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
 	var fullPath = self.location.origin;
@@ -61,3 +91,5 @@ self.addEventListener('notificationclick', (event) => {
 	} 
 	clients.openWindow(fullPath);
 });
+
+

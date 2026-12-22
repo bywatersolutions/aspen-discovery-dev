@@ -22,6 +22,8 @@ class BookCoverInfo extends DataObject {
 	protected $original_url_medium;
 	protected $original_url_large;
 	protected $last_url_validation;
+	/** Timestamp of the last time the cover was invalidated; added to cover URLs so caches never serve an old image. */
+	protected $coverVersion;
 
 	public function getNumericColumnNames(): array {
 		return [
@@ -34,7 +36,37 @@ class BookCoverInfo extends DataObject {
 			'uploadedImage',
 			'disallowThirdPartyCover',
 			'last_url_validation',
+			'coverVersion',
 		];
+	}
+
+	/** Cover version expression for bulk SQL invalidations; always moves forward, even twice in one second. */
+	private const NEXT_COVER_VERSION_SQL = 'GREATEST(UNIX_TIMESTAMP(), coverVersion + 1)';
+
+	public function getCoverVersion() : int {
+		return (int)$this->coverVersion;
+	}
+
+	public function insert(string $context = '') : int|bool {
+		if (empty($this->coverVersion)) {
+			$this->__set('coverVersion', time());
+		}
+		return parent::insert($context);
+	}
+
+	/**
+	 * Bump the cover version whenever a size is marked as not loaded: that is how a reload, upload, theme change or
+	 * third party cover change invalidates a cover. Marking a size loaded again (the image being regenerated)
+	 * does not bump it, so one invalidation means one new URL.
+	 */
+	public function update(string $context = '') : int|bool {
+		foreach (['thumbnailLoaded', 'mediumLoaded', 'largeLoaded'] as $loadedField) {
+			if (in_array($loadedField, $this->_changedFields) && empty($this->$loadedField)) {
+				$this->__set('coverVersion', max(time(), (int)$this->coverVersion + 1));
+				break;
+			}
+		}
+		return parent::update($context);
 	}
 
 	private static $_allCoversReloadedThisSession = false;
@@ -45,13 +77,13 @@ class BookCoverInfo extends DataObject {
 	 */
 	public function reloadAllDefaultCovers() : void {
 		if (!self::$_allCoversReloadedThisSession) {
-			$this->query("UPDATE " . $this->__table . " SET thumbnailLoaded = 0, mediumLoaded = 0, largeLoaded = 0 where imageSource = 'default'");
+			$this->query("UPDATE " . $this->__table . " SET thumbnailLoaded = 0, mediumLoaded = 0, largeLoaded = 0, coverVersion = " . self::NEXT_COVER_VERSION_SQL . " where imageSource = 'default'");
 			self::$_allCoversReloadedThisSession = true;
 		}
 	}
 
 	public function reloadOMDBCovers() : void {
-		$this->query("UPDATE " . $this->__table . " SET thumbnailLoaded = 0, mediumLoaded = 0, largeLoaded = 0 where imageSource = 'omdb_title' OR imageSource = 'omdb_title_year'");
+		$this->query("UPDATE " . $this->__table . " SET thumbnailLoaded = 0, mediumLoaded = 0, largeLoaded = 0, coverVersion = " . self::NEXT_COVER_VERSION_SQL . " where imageSource = 'omdb_title' OR imageSource = 'omdb_title_year'");
 	}
 
 	public function getImageSource() : ?string {
@@ -241,17 +273,13 @@ class BookCoverInfo extends DataObject {
 
 	/**
 	 * Load the cover information for a set of records with a single query so that pages can link
-	 * directly to validated original cover URLs rather than sending one bookcover.php request per record.
-	 * Does nothing unless "Use original cover URLs" is enabled.
+	 * directly to validated original cover URLs rather than sending one bookcover.php request per record,
+	 * and can add each cover's version to the bookcover.php URLs it still uses.
 	 *
 	 * @param string $recordType The bookcover_info recordType, e.g. grouped_work.
 	 * @param string[] $recordIds
 	 */
 	public static function preloadCovers(string $recordType, array $recordIds): void {
-		require_once ROOT_DIR . '/sys/SystemVariables.php';
-		if (!SystemVariables::getSystemVariables()->useOriginalCoverUrls) {
-			return;
-		}
 		$idsToLoad = [];
 		foreach ($recordIds as $recordId) {
 			$key = "$recordType:$recordId";
@@ -282,6 +310,11 @@ class BookCoverInfo extends DataObject {
 		if ($bookCoverInfo === null) {
 			return null;
 		}
+		require_once ROOT_DIR . '/sys/SystemVariables.php';
+		$systemVariables = SystemVariables::getSystemVariables();
+		if (!$systemVariables || !$systemVariables->useOriginalCoverUrls) {
+			return null;
+		}
 		$imageSource = $bookCoverInfo->getImageSource() ?? '';
 		if ($imageSource === '' || str_starts_with($imageSource, 'reference') || in_array($imageSource, self::LOCALLY_CACHED_SOURCES, true)) {
 			return null;
@@ -296,5 +329,17 @@ class BookCoverInfo extends DataObject {
 			return null;
 		}
 		return $url;
+	}
+
+	/**
+	 * Get the cover version of a record loaded by preloadCovers to add to its bookcover.php URL, or null if the
+	 * record was not preloaded or has no version yet (its first lookup has not happened).
+	 */
+	public static function getPreloadedCoverVersion(string $recordType, string $recordId): ?int {
+		$bookCoverInfo = self::$preloadedCovers["$recordType:$recordId"] ?? null;
+		if ($bookCoverInfo === null || $bookCoverInfo->getCoverVersion() <= 0) {
+			return null;
+		}
+		return $bookCoverInfo->getCoverVersion();
 	}
 }

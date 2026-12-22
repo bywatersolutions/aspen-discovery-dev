@@ -125,6 +125,16 @@ function getUpdates26_12_00(): array {
 			],
 		], //repair_theme_font_files
 
+		//other
+		'bookcover_info_cover_version' => [
+			'title' => 'Book Cover Version',
+			'description' => 'Track when a cover was last invalidated so cover URLs can be versioned instead of purged from caches',
+			'continueOnError' => false,
+			'sql' => [
+				"ALTER TABLE bookcover_info ADD COLUMN IF NOT EXISTS coverVersion INT(11) NOT NULL DEFAULT 0",
+			]
+		], //bookcover_info_cover_version
+
 		//tomas
 
 		// stephen

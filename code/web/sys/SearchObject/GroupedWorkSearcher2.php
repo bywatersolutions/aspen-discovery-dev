@@ -554,6 +554,8 @@ class SearchObject_GroupedWorkSearcher2 extends SearchObject_AbstractGroupedWork
 			}
 		}
 
+		$this->preloadBookCovers();
+
 		// Return the result set
 		return $this->indexResult;
 	}

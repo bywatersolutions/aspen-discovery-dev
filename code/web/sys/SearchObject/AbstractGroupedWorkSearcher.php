@@ -435,6 +435,28 @@ abstract class SearchObject_AbstractGroupedWorkSearcher extends SearchObject_Sol
 	 * @access  public
 	 * @return  array   Array of HTML chunks for individual records.
 	 */
+	/**
+	 * Load cover information for every grouped work in the current results with one query, so the
+	 * result templates can link directly to validated original cover URLs (see BookCoverInfo::preloadCovers).
+	 */
+	protected function preloadBookCovers() : void {
+		// Command line jobs (e.g. updateSavedSearches) run many searches in one process and never render cover
+		// images; skip them so they do not pay for the query or keep every result's cover row in memory.
+		if (PHP_SAPI === 'cli' || empty($this->indexResult['response']['docs'])) {
+			return;
+		}
+		$ids = [];
+		foreach ($this->indexResult['response']['docs'] as $doc) {
+			if (!empty($doc['id'])) {
+				$ids[] = $doc['id'];
+			}
+		}
+		if (!empty($ids)) {
+			require_once ROOT_DIR . '/sys/Covers/BookCoverInfo.php';
+			BookCoverInfo::preloadCovers('grouped_work', $ids);
+		}
+	}
+
 	public function getResultRecordHTML() : array {
 		global $interface;
 		global $memoryWatcher;

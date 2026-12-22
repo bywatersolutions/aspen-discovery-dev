@@ -434,6 +434,8 @@ class SearchObject_GroupedWorkSearcher3 extends SearchObject_GroupedWorkSearcher
 			}
 		}
 
+		$this->preloadBookCovers();
+
 		// Return the result set
 		return $this->indexResult;
 	}

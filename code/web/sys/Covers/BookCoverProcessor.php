@@ -37,7 +37,7 @@ class BookCoverProcessor {
 	/** @var  Timer $timer */
 	private Timer $timer;
 	private bool $doTimings;
-	private const LOCALLY_CACHED_SOURCES = ['default', 'upload', 'loral'];
+	private const LOCALLY_CACHED_SOURCES = BookCoverInfo::LOCALLY_CACHED_SOURCES;
 
 	public function loadCover(array $configArray, Timer $timer, Logger $logger) : bool {
 		$this->configArray = $configArray;

@@ -51,6 +51,10 @@
 			<link type="image/x-icon" href="{$favicon}" rel="shortcut icon">
 		{/if}
 		<link rel="search" type="application/opensearchdescription+xml" title="{$site.title|escape} Catalog Search" href="/Search/OpenSearch?method=describe">
+		{if !empty($useOriginalCoverUrls)}
+			{* Covers may link straight to the vendor's URL; if one fails, retry once through bookcover.php (URL is in the fragment). *}
+			<script>{literal}document.addEventListener('error',function(e){var t=e.target;if(!t||t.tagName!=='IMG'||t.getAttribute('data-cover-fallback')){return;}var s=t.getAttribute('src')||'';var i=s.indexOf('#aspen-cover=');if(i<0){return;}t.setAttribute('data-cover-fallback','1');t.src=decodeURIComponent(s.substring(i+13));},true);{/literal}</script>
+		{/if}
 		{include file="cssAndJsIncludes.tpl"}
 		{if $AspenPWAEnabled}
 			{* manifest.json produced from code/web/services/AspenPWA/manifest.php *}

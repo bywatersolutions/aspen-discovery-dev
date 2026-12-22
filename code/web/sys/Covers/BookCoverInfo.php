@@ -127,7 +127,9 @@ class BookCoverInfo extends DataObject {
 			$this->getSourceWidth(),
 			$this->getSourceHeight(),
 			$this->getUploadedImage(),
-			$this->getDisallowThirdPartyCover(),
+			// A new row holds null here until it is reloaded from the database (default 0), which made the
+			// hash stored on first lookup never match on later requests. Cast so both give the same hash.
+			(int)$this->getDisallowThirdPartyCover(),
 		]));
 	}
 
@@ -223,5 +225,76 @@ class BookCoverInfo extends DataObject {
 			'large' => 'original_url_large',
 			default => null,
 		};
+	}
+
+	/** Sources that are always served from local disk by bookcover.php, never redirected. */
+	public const LOCALLY_CACHED_SOURCES = ['default', 'upload', 'loral'];
+
+	/**
+	 * How long after the last successful validation an original URL may be put directly into a page.
+	 * After this, the page links to bookcover.php again so the URL is revalidated there.
+	 */
+	public const INLINE_URL_MAX_AGE = 14 * 86400;
+
+	/** @var array<string, BookCoverInfo|null> Covers loaded by preloadCovers, keyed by "recordType:recordId". */
+	private static array $preloadedCovers = [];
+
+	/**
+	 * Load the cover information for a set of records with a single query so that pages can link
+	 * directly to validated original cover URLs rather than sending one bookcover.php request per record.
+	 * Does nothing unless "Use original cover URLs" is enabled.
+	 *
+	 * @param string $recordType The bookcover_info recordType, e.g. grouped_work.
+	 * @param string[] $recordIds
+	 */
+	public static function preloadCovers(string $recordType, array $recordIds): void {
+		require_once ROOT_DIR . '/sys/SystemVariables.php';
+		if (!SystemVariables::getSystemVariables()->useOriginalCoverUrls) {
+			return;
+		}
+		$idsToLoad = [];
+		foreach ($recordIds as $recordId) {
+			$key = "$recordType:$recordId";
+			if (!array_key_exists($key, self::$preloadedCovers)) {
+				// Mark as loaded so records without a row are not queried again.
+				self::$preloadedCovers[$key] = null;
+				$idsToLoad[] = $recordId;
+			}
+		}
+		if (empty($idsToLoad)) {
+			return;
+		}
+		$bookCoverInfo = new BookCoverInfo();
+		$bookCoverInfo->setRecordType($recordType);
+		$bookCoverInfo->whereAddIn('recordId', $idsToLoad, true);
+		$bookCoverInfo->find();
+		while ($bookCoverInfo->fetch()) {
+			self::$preloadedCovers["$recordType:" . $bookCoverInfo->getRecordId()] = clone $bookCoverInfo;
+		}
+	}
+
+	/**
+	 * Get a validated original cover URL for a record loaded by preloadCovers, or null if the page should
+	 * link to bookcover.php (not preloaded, no stored URL, stale validation, local or referenced cover).
+	 */
+	public static function getPreloadedOriginalUrl(string $recordType, string $recordId, string $size): ?string {
+		$bookCoverInfo = self::$preloadedCovers["$recordType:$recordId"] ?? null;
+		if ($bookCoverInfo === null) {
+			return null;
+		}
+		$imageSource = $bookCoverInfo->getImageSource() ?? '';
+		if ($imageSource === '' || str_starts_with($imageSource, 'reference') || in_array($imageSource, self::LOCALLY_CACHED_SOURCES, true)) {
+			return null;
+		}
+		$lastValidation = $bookCoverInfo->getLastUrlValidation();
+		if (empty($lastValidation) || time() - $lastValidation > self::INLINE_URL_MAX_AGE) {
+			return null;
+		}
+		$url = $bookCoverInfo->getOriginalUrl($size);
+		// Only https (no mixed content) and nothing that needs escaping in an attribute or already has a fragment.
+		if ($url === null || !preg_match('~^https://[^\s"\'<>#]+$~i', $url)) {
+			return null;
+		}
+		return $url;
 	}
 }

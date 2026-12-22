@@ -546,6 +546,17 @@ class GroupedWorkDriver extends IndexRecordDriver {
 			}
 		}
 
+		if (!$absolutePath) {
+			// If this record's cover was preloaded with the rest of the page and has a validated original URL,
+			// link to it directly to skip the bookcover.php request and its redirect. The fragment is never sent
+			// to the vendor; the error handler in layout.tpl uses it to fall back to bookcover.php.
+			require_once ROOT_DIR . '/sys/Covers/BookCoverInfo.php';
+			$originalUrl = BookCoverInfo::getPreloadedOriginalUrl('grouped_work', $this->getUniqueID(), $size);
+			if ($originalUrl !== null) {
+				return $originalUrl . '#aspen-cover=' . rawurlencode($bookCoverUrl);
+			}
+		}
+
 		return $bookCoverUrl;
 	}
 

@@ -9,7 +9,7 @@ require_once ROOT_DIR . '/sys/CurlWrapper.php';
  */
 class CloudFlareCachePurger {
 	private const API_BASE_URL = 'https://api.cloudflare.com/client/v4/zones/';
-	private const MAX_TAGS_PER_CALL = 30;
+	public const MAX_TAGS_PER_CALL = 30;
 
 
 	public static function getCoverTag(string $type, string $id): string {
@@ -19,12 +19,12 @@ class CloudFlareCachePurger {
 	}
 
 
-	public static function purgeCovers(array $records): void {
+	public static function purgeCovers(array $records): bool {
 		global $configArray;
 		$zoneId = $configArray['Cloudflare']['zoneId'] ?? '';
 		$apiToken = $configArray['Cloudflare']['apiToken'] ?? '';
 		if ($zoneId === '' || $apiToken === '') {
-			return;
+			return true;
 		}
 
 		$tags = [];
@@ -38,12 +38,16 @@ class CloudFlareCachePurger {
 
 		$url = self::API_BASE_URL . $zoneId . '/purge_cache';
 
+		$success = true;
 		foreach (array_chunk($tags, self::MAX_TAGS_PER_CALL) as $batch) {
-			self::sendPurge($url, $apiToken, $batch);
+			if (!self::sendPurge($url, $apiToken, $batch)) {
+				$success = false;
+			}
 		}
+		return $success;
 	}
 
-	private static function sendPurge(string $url, string $apiToken, array $tags): void {
+	private static function sendPurge(string $url, string $apiToken, array $tags): bool {
 		global $logger;
 
 		$curl = new CurlWrapper();
@@ -61,7 +65,9 @@ class CloudFlareCachePurger {
 
 		if (empty($response['success'])) {
 			$logger->log('Cloudflare purge failed for tags [' . implode(',', $tags) . ']: ' . json_encode($response['errors'] ?? 'no response'), Logger::LOG_ERROR);
+			return false;
 		}
+		return true;
 
 	}
 }

@@ -31,6 +31,20 @@ function getUpdates26_11_00(): array {
 				'ALTER TABLE paypal_settings MODIFY COLUMN clientSecret VARCHAR(100) DEFAULT NULL',
 			]
 		], //paypal_client_credentials_length
+		'cover_purge_queue' => [
+			'title' => 'Cover Purge Queue',
+			'description' => 'Book covers whose Cloudflare cache needs to be purged by the background cron',
+			'continueOnError' => false,
+			'sql' => [
+				"CREATE TABLE IF NOT EXISTS cover_purge_queue (
+					id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+					recordType VARCHAR(50) NOT NULL,
+					recordId VARCHAR(50) NOT NULL,
+					dateAdded INT(11) NOT NULL,
+					UNIQUE KEY recordTypeId (recordType, recordId)
+				) ENGINE=InnoDB",
+			],
+		], //cover_purge_queue
 
 		//imani
 

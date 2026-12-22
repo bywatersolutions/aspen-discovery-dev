@@ -414,6 +414,7 @@ public class KohaExportMain {
 			PreparedStatement clearBookCoverInfoStmt = dbConn.prepareStatement("UPDATE bookcover_info set imageSource = '', thumbnailLoaded=0, mediumLoaded=0, largeLoaded= 0 where recordType = 'grouped_work' and recordId = ?");
 			long now = new Date().getTime() / 1000;
 			PreparedStatement updateILSBookCoverInfoStmt = dbConn.prepareStatement("INSERT INTO bookcover_info set imageSource = 'upload', thumbnailLoaded=0, mediumLoaded=0, largeLoaded= 0, firstLoaded = " + now + ", lastUsed = 0, recordType = '" + indexingProfile.getName() + "', recordId = ? ON DUPLICATE KEY UPDATE imageSource = 'upload', thumbnailLoaded=0, mediumLoaded=0, largeLoaded= 0");
+			PreparedStatement addCoverPurgeStmt = dbConn.prepareStatement("INSERT INTO cover_purge_queue (recordType, recordId, dateAdded) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE dateAdded = VALUES(dateAdded)");
 
 			String coversPath = configIni.get("Site","coverPath") + "/original/";
 			ResultSet kohaCoversRS = getKohaCoversStmt.executeQuery();
@@ -463,6 +464,17 @@ public class KohaExportMain {
 								}
 								updateILSBookCoverInfoStmt.setString(1, biblioNumber);
 								updateILSBookCoverInfoStmt.executeUpdate();
+
+								long queuedAt = System.currentTimeMillis() / 1000;
+								addCoverPurgeStmt.setString(1, indexingProfile.getName());
+								addCoverPurgeStmt.setString(2, biblioNumber);
+								addCoverPurgeStmt.setLong(3, queuedAt);
+								addCoverPurgeStmt.executeUpdate();
+
+								addCoverPurgeStmt.setString(1, "grouped_work");
+								addCoverPurgeStmt.setString(2, groupedWorkId);
+								addCoverPurgeStmt.setLong(3, queuedAt);
+								addCoverPurgeStmt.executeUpdate();
 
 								try {
 									Set<PosixFilePermission> perms = new HashSet<>();

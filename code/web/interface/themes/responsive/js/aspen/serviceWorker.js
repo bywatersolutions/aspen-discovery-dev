@@ -45,7 +45,7 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-	event.respondWith(async () => {
+	event.respondWith((async () => {
 		const cache = await caches.open(CACHE_NAME);
 
 		// match the request to our cache
@@ -56,9 +56,10 @@ self.addEventListener('fetch', event => {
 			// Cache hit, return the resource
 			return cachedResponse;
 		}
+		var result = fetch(event.request);
 		// Otherwise, go to the network
-		return fetch(event.request);
-	});
+		return result;
+	})());
 });
 
 self.addEventListener('push', (event) => {

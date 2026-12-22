@@ -825,9 +825,9 @@ class UInterface extends Smarty {
 		$this->assign('AspenPWANotificationsEnabled', $pwaEnabled && !empty($library->firebaseSettingId) && $library->firebaseSettingId != -1);
 		//if pwa is enabled detect if the current request is from a pwa
 		//session
-		$isPWA = $isPWA || (isset($_SESSION['is_pwa']) && $_SESSION['is_pwa']);
+		$isPWA = isset($_SESSION['is_pwa']) && $_SESSION['is_pwa'];
 		//explicit
-		$isPWA = isset($_GET['source']) && $_GET['source'] === 'pwa';
+		$isPWA = $isPWA || (isset($_GET['source']) && $_GET['source'] === 'pwa');
 		//cookie
 		$isPWA = $isPWA || (isset($_COOKIE['is_pwa']) && $_COOKIE['is_pwa']);
 		//header

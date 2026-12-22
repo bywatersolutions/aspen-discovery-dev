@@ -38,9 +38,9 @@ class AspenPWA_Manifest extends Action {
 		$query = parse_url($startURL, PHP_URL_QUERY);
 		if($query)
 		{
-			$startURL += "&source=pwa";
+			$startURL .= "&source=pwa";
 		} else {
-			$startURL += "?source=pwa";
+			$startURL .= "?source=pwa";
 		}
 		return [
 
@@ -48,7 +48,7 @@ class AspenPWA_Manifest extends Action {
 			'name' => $settings->name,
 			'short_name' => $settings->shortName,
 			'theme_color' => $themeColor,
-			'start_url' => $settings->startURL,
+			'start_url' => $startURL,
 			'description' => $settings->description,
 			'icons' => [
 				[

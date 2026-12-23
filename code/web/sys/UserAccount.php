@@ -585,6 +585,7 @@ class UserAccount {
 
 		if (isset($_REQUEST['rememberMe']) && ($_REQUEST['rememberMe'] === "true" || $_REQUEST['rememberMe'] === "on")) {
 			$_SESSION['rememberMe'] = true;
+			SessionInterface::sendRememberMeCookie();
 		} else {
 			$_SESSION['rememberMe'] = false;
 		}

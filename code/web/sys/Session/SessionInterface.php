@@ -18,6 +18,23 @@ class SessionInterface implements SessionHandlerInterface {
 		//Set one year by default
 		session_set_cookie_params(0, '/');
 		session_start();
+		//keep extending the cookie for remember me sessions so the patron stays logged in while active
+		if (SessionInterface::$activeSessionObject != null 
+			&& SessionInterface::$activeSessionObject->getRememberMe() == '1') {
+			self::sendRememberMeCookie();
+		}
+	}
+
+	public static function sendRememberMeCookie() : void {
+		$params = session_get_cookie_params();
+		setcookie(session_name(), session_id(), [
+			'expires' => time() + SessionInterface::$rememberMeLifetime,
+			'path' => $params['path'],
+			'domain' => $params['domain'],
+			'secure' => $params['secure'],
+			'httponly' => $params['httponly'],
+			'samesite' => $params['samesite'],
+		]);
 	}
 
 	// the following need to be static since they are used as callback functions

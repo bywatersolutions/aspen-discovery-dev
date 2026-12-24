@@ -532,14 +532,16 @@ class Record_AJAX extends JSON_Action {
 					$allowHoldsToBeGrouped = $catalogDriver && $catalogDriver->supportsHyperholdsGrouping()
 						? User::resolveAllowHoldsToBeGrouped($user, $library)
 						: false;
-					if ($allowEditionSelection && $allowHoldsToBeGrouped) {
+					//Hyperholds only place bib level holds, so item and volume holds must use the regular hold form
+					$useHyperhold = $allowEditionSelection && $allowHoldsToBeGrouped && $holdType == 'bib' && empty($_REQUEST['volume']) && !empty($editions) && count($editions) > 1;
+					if ($useHyperhold) {
 						$groupedWorkDriver = $marcRecord->getGroupedWorkDriver();
 						if ($groupedWorkDriver) {
 							$groupedWorkId = $groupedWorkDriver->getPermanentId();
 						}
 					}
 					if ($isOnHold) {
-						if ($allowEditionSelection && $allowHoldsToBeGrouped) {
+						if ($useHyperhold) {
 							$results['modalButtons'] = "<button type='submit' name='submit' id='requestTitleButton' class='btn btn-primary' onclick='return AspenDiscovery.Record.submitHyperhold(\"$groupedWorkId\");'><i class='fas fa-spinner fa-spin hidden' role='status' aria-hidden='true'></i>&nbsp;" . translate([
 								'text' => "Yes, Place Hold",
 								'isPublicFacing' => true,
@@ -551,7 +553,7 @@ class Record_AJAX extends JSON_Action {
 							]) . "</button>";
 						}
 					} else {
-						if ($allowEditionSelection && $allowHoldsToBeGrouped) {
+						if ($useHyperhold) {
 							$results['modalButtons'] = "<button type='submit' name='submit' id='requestTitleButton' class='btn btn-primary' onclick='return AspenDiscovery.Record.submitHyperhold(\"$groupedWorkId\");'><i class='fas fa-spinner hidden' role='status' aria-hidden='true'></i>&nbsp;" . translate([
 								'text' => "Submit Hold Request",
 								'isPublicFacing' => true,
@@ -2519,6 +2521,18 @@ class Record_AJAX extends JSON_Action {
 			
 			$records = [];
 			foreach ($relatedRecords as $record) {
+				//Only ILS holds can be grouped, so skip eContent and other records without an ILS hold action
+				$isHoldable = false;
+				foreach ($record->getActions() as $action) {
+					if (isset($action['type']) && $action['type'] === 'ils_hold') {
+						$isHoldable = true;
+						break;
+					}
+				}
+				if (!$isHoldable) {
+					continue;
+				}
+
 				$driver = $record->getDriver();
 				$items = $record->getItems();
 				
@@ -2540,7 +2554,11 @@ class Record_AJAX extends JSON_Action {
 					'copyCount' => count($copies),
 				];
 			}
-						
+
+			if (empty($records)) {
+				continue;
+			}
+
 			$formats[] = [
 				'name' => $formatName,
 				'recordCount' => count($records),
@@ -2587,6 +2605,17 @@ class Record_AJAX extends JSON_Action {
 
 		if (empty($pickupBranch)) {
 			$pickupBranch = $user->getPickupLocationCode();
+		}
+
+		//Hyperholds only place bib level holds, so refuse records that require an item level hold
+		foreach ($records as $recordId) {
+			if ($this->getHyperholdRecordHoldType($recordId) != 'bib') {
+				return [
+					'success' => false,
+					'title' => translate(['text' => 'Unable to place hold', 'isPublicFacing' => true]),
+					'message' => translate(['text' => 'One or more of the selected editions requires selecting a specific item. Please place holds on those editions individually.', 'isPublicFacing' => true])
+				];
+			}
 		}
 
 		$catalogDriver = $user->getCatalogDriver();
@@ -2682,6 +2711,45 @@ class Record_AJAX extends JSON_Action {
 			'title' => translate(['text' => 'Error', 'isPublicFacing' => true]),
 			'message' => translate(['text' => 'Failed to place holds', 'isPublicFacing' => true])
 		];
+	}
+
+	private function getHyperholdRecordHoldType(string $recordId): string {
+		global $library;
+		global $indexingProfiles;
+
+		$marcRecord = RecordDriverFactory::initRecordDriverById($recordId);
+		if (!($marcRecord instanceof MarcRecordDriver) || !$marcRecord->isValid()) {
+			return 'none';
+		}
+
+		$holdType = 'bib';
+		$indexingProfile = $indexingProfiles[$marcRecord->getRecordType()] ?? null;
+		if ($indexingProfile != null) {
+			$format = $marcRecord->getPrimaryFormat();
+			foreach ($indexingProfile->formatMap as $formatMapValue) {
+				if (strcasecmp($formatMapValue->format, $format) === 0) {
+					$holdType = $formatMapValue->holdType;
+					break;
+				}
+			}
+		}
+		if ($holdType == 'either') {
+			if ($library->treatBibOrItemHoldsAs == 3) {
+				$holdType = 'item';
+			} else {
+				$holdType = 'bib';
+			}
+		}
+		if ($holdType == 'bib') {
+			$relatedRecord = $marcRecord->getRelatedRecord();
+			if ($relatedRecord != null && count($relatedRecord->getUnsuppressedVolumeData()) > 0) {
+				$catalogDriver = $marcRecord->getCatalogDriver();
+				if ($catalogDriver && $catalogDriver->treatVolumeHoldsAsItemHolds()) {
+					$holdType = 'item';
+				}
+			}
+		}
+		return $holdType;
 	}
 
 	private function getHoldableEditionsForFormat($groupedWorkDriver, $recordSource, $targetFormat): array {

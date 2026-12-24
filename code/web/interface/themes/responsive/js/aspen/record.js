@@ -805,7 +805,11 @@ AspenDiscovery.Record = (function () {
 				selected.push($(this).val());
 			});
 
-			const pickupBranch = $('#hyperholdPickupBranch').val();
+			let pickupBranch = $('#hyperholdPickupBranch').val();
+			if (pickupBranch === undefined) {
+				// Hyperholds placed from the regular hold form use its pickup location field
+				pickupBranch = $('#pickupBranch').val();
+			}
 
 			const params = {
 				groupedWorkId: groupedWorkId,

@@ -2608,14 +2608,12 @@ class Record_AJAX extends JSON_Action {
 		}
 
 		//Hyperholds only place bib level holds, so refuse records that require an item level hold
-		foreach ($records as $recordId) {
-			if ($this->getHyperholdRecordHoldType($recordId) != 'bib') {
-				return [
+		if (array_any($records, fn($id) => $this->getHyperholdRecordHoldType($id) !== 'bib')) {
+			return [
 					'success' => false,
 					'title' => translate(['text' => 'Unable to place hold', 'isPublicFacing' => true]),
 					'message' => translate(['text' => 'One or more of the selected editions requires selecting a specific item. Please place holds on those editions individually.', 'isPublicFacing' => true])
-				];
-			}
+			];
 		}
 
 		$catalogDriver = $user->getCatalogDriver();
